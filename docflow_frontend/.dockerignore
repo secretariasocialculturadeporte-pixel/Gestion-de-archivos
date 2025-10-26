@@ -1,0 +1,30 @@
+# docflow_frontend/.dockerignore
+
+# Git
+.git
+.gitignore
+
+# Dependencias locales y gestor de paquetes
+node_modules
+npm-debug.log
+.npm
+
+# Metadatos y configuración de IDE
+.idea/
+.vscode/
+README.md
+
+# Archivos de build y temporales de Next.js
+.next
+.swc
+
+# Variables de entorno locales
+.env
+.env.local
+
+# Cache y otros archivos generados
+*.log
+
+# Docker
+Dockerfile
+.dockerignore

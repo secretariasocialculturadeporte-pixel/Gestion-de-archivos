@@ -1,0 +1,67 @@
+# .gitignore (en la raíz de /docflow_monorepo/)
+
+# Archivos de configuración y secretos locales
+# ¡La regla más importante! Nunca versionar variables de entorno.
+.env
+.env.*
+!.env.example
+
+# Archivos de caché y logs a nivel de proyecto
+*.log
+local_settings.py
+
+# Archivos generados por Sistemas Operativos
+.DS_Store
+Thumbs.db
+
+# Archivos de IDE y editores
+.idea/
+.vscode/
+*.swp
+
+# ===============================================================
+# SECCIÓN: BACKEND (Python / Django)
+# ===============================================================
+docflow_backend/db.sqlite3
+docflow_backend/staticfiles/
+docflow_backend/media/
+docflow_backend/.pytest_cache/
+docflow_backend/htmlcov/
+docflow_backend/.coverage
+
+# Entornos virtuales de Python
+docflow_backend/venv/
+docflow_backend/.venv/
+
+# Cache de Python
+docflow_backend/**/__pycache__/
+docflow_backend/**/*.pyc
+
+# ===============================================================
+# SECCIÓN: FRONTEND (Node.js / Next.js)
+# ===============================================================
+docflow_frontend/node_modules/
+docflow_frontend/.next/
+docflow_frontend/out/
+docflow_frontend/build/
+
+# Logs de npm/yarn
+docflow_frontend/npm-debug.log*
+docflow_frontend/yarn-debug.log*
+docflow_frontend/yarn-error.log*
+
+# ===============================================================
+# SECCIÓN: Terraform
+# ===============================================================
+# Archivos de estado locales (el estado debe ser remoto)
+terraform/*.tfstate
+terraform/*.tfstate.*
+
+# Logs de crash de Terraform
+terraform/crash.log
+
+# Archivos de planes
+terraform/*.tfplan
+
+# Directorios internos de Terraform
+terraform/.terraform/

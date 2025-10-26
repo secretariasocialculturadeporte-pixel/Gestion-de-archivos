@@ -1,0 +1,156 @@
+# .github/workflows/deploy.yml
+name: Deploy DocFlow to AWS ECS
+# Disparadores del Workflow
+on:
+  push:
+    branches:
+      - main # Rama para el despliegue en Producción
+      - staging # Rama para el despliegue en Staging
+
+# Permisos necesarios para la autenticación segura OIDC con AWS
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ###############################
+  # JOB 1: Validar, Probar y Construir
+  ###############################
+  build-and-test:
+    name: Build, Test & Push Images
+    runs-on: ubuntu-latest
+    # Determina el entorno (staging o prod) basado en la rama
+    environment:
+      name: ${{ github.ref_name }} # Esto es 'main' o 'staging'
+    outputs:
+      image_backend: ${{ steps.build-image-backend.outputs.image }}
+      image_frontend: ${{ steps.build-image-frontend.outputs.image }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # --- Lógica de Pruebas (Opcional pero Recomendado) ---
+      # Aquí puedes añadir pasos para correr `pytest` en el backend
+      # y `jest`/`vitest` en el frontend antes de construir las imágenes.
+      # Por simplicidad, este ejemplo se enfoca en el despliegue.
+
+      # --- Construcción y Subida de Imagen del Backend ---
+      - name: Build and push Backend Docker image to ECR
+        id: build-image-backend
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: docflow-backend # Nombre de tu repositorio en ECR
+          IMAGE_TAG: ${{ github.sha }} # Etiqueta única por cada commit
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -f docflow_backend/Dockerfile ./docflow_backend
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      # --- Construcción y Subida de Imagen del Frontend ---
+      - name: Build and push Frontend Docker image to ECR
+        id: build-image-frontend
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: docflow-frontend # Nombre de tu repositorio en ECR
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -f docflow_frontend/Dockerfile ./docflow_frontend
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+  #######################################
+  # JOB 2: Desplegar la Aplicación en ECS
+  #######################################
+  deploy-to-ecs:
+    name: Deploy to ECS Cluster
+    needs: build-and-test # Este trabajo depende del anterior
+    runs-on: ubuntu-latest
+    # Configuración de Entornos para despliegue (permite aprobaciones)
+    environment:
+      name: ${{ github.ref_name }} # 'main' o 'staging'
+      url: ${{ steps.deploy-service.outputs.task-definition-arn }} # URL de auditoría
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Set environment-specific variables
+        id: env-vars
+        shell: bash
+        run: |
+          if [ "${{ github.ref_name }}" == "main" ]; then
+            echo "CLUSTER_NAME=docflow-cluster-prod" >> $GITHUB_ENV
+            echo "BACKEND_SERVICE_NAME=docflow-backend-service-prod" >> $GITHUB_ENV
+            echo "FRONTEND_SERVICE_NAME=docflow-frontend-service-prod" >> $GITHUB_ENV
+            echo "BACKEND_TASK_DEFINITION=docflow-backend-task-def-prod" >> $GITHUB_ENV
+            echo "FRONTEND_TASK_DEFINITION=docflow-frontend-task-def-prod" >> $GITHUB_ENV
+            echo "BACKEND_CONTAINER_NAME=docflow-backend-container-prod" >> $GITHUB_ENV
+            echo "FRONTEND_CONTAINER_NAME=docflow-frontend-container-prod" >> $GITHUB_ENV
+          else
+            echo "CLUSTER_NAME=docflow-cluster-staging" >> $GITHUB_ENV
+            echo "BACKEND_SERVICE_NAME=docflow-backend-service-staging" >> $GITHUB_ENV
+            echo "FRONTEND_SERVICE_NAME=docflow-frontend-service-staging" >> $GITHUB_ENV
+            echo "BACKEND_TASK_DEFINITION=docflow-backend-task-def-staging" >> $GITHUB_ENV
+            echo "FRONTEND_TASK_DEFINITION=docflow-frontend-task-def-staging" >> $GITHUB_ENV
+            echo "BACKEND_CONTAINER_NAME=docflow-backend-container-staging" >> $GITHUB_ENV
+            echo "FRONTEND_CONTAINER_NAME=docflow-frontend-container-staging" >> $GITHUB_ENV
+          fi
+
+      # --- Despliegue del Backend ---
+      - name: Download Backend task definition
+        run: |
+          aws ecs describe-task-definition --task-definition ${{ env.BACKEND_TASK_DEFINITION }} --query taskDefinition > task-definition-backend.json
+
+      - name: Fill in Backend new image ID in task definition
+        id: task-def-backend
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition-backend.json
+          container-name: ${{ env.BACKEND_CONTAINER_NAME }}
+          image: ${{ needs.build-and-test.outputs.image_backend }}
+
+      - name: Deploy Backend to Amazon ECS
+        id: deploy-backend
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v8
+        with:
+          task-definition: ${{ steps.task-def-backend.outputs.task-definition }}
+          service: ${{ env.BACKEND_SERVICE_NAME }}
+          cluster: ${{ env.CLUSTER_NAME }}
+          wait-for-service-stability: true
+
+      # --- Despliegue del Frontend ---
+      - name: Download Frontend task definition
+        run: |
+          aws ecs describe-task-definition --task-definition ${{ env.FRONTEND_TASK_DEFINITION }} --query taskDefinition > task-definition-frontend.json
+
+      - name: Fill in Frontend new image ID in task definition
+        id: task-def-frontend
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition-frontend.json
+          container-name: ${{ env.FRONTEND_CONTAINER_NAME }}
+          image: ${{ needs.build-and-test.outputs.image_frontend }}
+
+      - name: Deploy Frontend to Amazon ECS
+        id: deploy-frontend
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v8
+        with:
+          task-definition: ${{ steps.task-def-frontend.outputs.task-definition }}
+          service: ${{ env.FRONTEND_SERVICE_NAME }}
+          cluster: ${{ env.CLUSTER_NAME }}
+          wait-for-service-stability: true

@@ -1,0 +1,38 @@
+# docflow_backend/.dockerignore
+
+# Git
+.git
+.gitignore
+
+# Entorno local
+.env
+.venv
+venv/
+
+# Documentación o archivos de IDE
+.idea/
+.vscode/
+README.md
+*.md
+
+# Cache de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Archivos de pruebas (no son necesarios en la imagen de producción)
+.pytest_cache/
+pytest.ini
+/apps/**/tests/
+
+# Archivos de configuración locales
+*.sqlite3
+*.log
+
+# Media (si se manejara localmente)
+media/
+
+# Otros
+docker-compose.yml
+.dockerignore
+Dockerfile

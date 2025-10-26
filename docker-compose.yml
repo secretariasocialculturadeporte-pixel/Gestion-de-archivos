@@ -1,0 +1,88 @@
+# docker-compose.yml (en la raíz de /docflow_monorepo/)
+
+version: '3.8'
+
+services:
+  # Servicio del Backend (Django)
+  backend:
+    build:
+      context: ./docflow_backend
+      dockerfile: Dockerfile
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./docflow_backend:/app # Sincroniza el código para hot-reloading
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./docflow_backend/.env # Carga las variables de entorno para Django
+    depends_on:
+      - db
+      - cache
+    networks:
+      - docflow-net
+
+  # Servicio del Frontend (Next.js)
+  frontend:
+    build:
+      context: ./docflow_frontend
+      dockerfile: Dockerfile
+    volumes:
+      - ./docflow_frontend:/app # Sincroniza el código para hot-reloading
+      # Evita que el `node_modules` local sobrescriba el del contenedor
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      # Asegura que Next.js detecte los cambios de archivo
+      - WATCHPACK_POLLING=true
+      - NEXT_PUBLIC_API_URL=http://localhost:8000 # El frontend ve la API a través del puerto expuesto al host
+    depends_on:
+      - backend
+    networks:
+      - docflow-net
+
+  # Servicio de la Base de Datos (PostgreSQL)
+  db:
+    image: postgres:15-alpine
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    environment:
+      # Estas credenciales DEBEN coincidir con las definidas en el .env del backend
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432" # Expone el puerto para poder conectar con un cliente de BD local
+    networks:
+      - docflow-net
+
+  # Servicio de Cache y Broker (Redis)
+  cache:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - docflow-net
+
+  # Servicio del Worker de Celery
+  worker:
+    build: ./docflow_backend
+    command: celery -A config worker -l info
+    volumes:
+      - ./docflow_backend:/app
+    env_file:
+      - ./docflow_backend/.env
+    depends_on:
+      - cache
+      - backend # Depende del backend porque comparte su código
+    networks:
+      - docflow-net
+
+# Define la red personalizada para los servicios
+networks:
+  docflow-net:
+    driver: bridge
+
+# Define los volúmenes para persistir datos
+volumes:
+  postgres_data:

@@ -1,0 +1,55 @@
+# docflow_backend/requirements.txt
+# Este archivo lista todas las dependencias de Python del proyecto.
+# Se genera usando `pip freeze > requirements.txt`
+# Es crucial para tener entornos de desarrollo y producción consistentes.
+
+# --- Core de Django y API ---
+django==4.2.7             # El framework principal. Se recomienda fijar la última versión de una serie LTS si es posible.
+djangorestframework==3.14.0 # El framework para construir APIs REST.
+
+# --- Autenticación ---
+djangorestframework-simplejwt==5.3.0 # Para la autenticación con JSON Web Tokens (JWT).
+
+# --- Base de Datos ---
+dj-database-url==2.1.0    # Para configurar la BD desde una sola URL de entorno.
+psycopg2-binary==2.9.9    # El driver de base de datos para PostgreSQL. Se usa '-binary' para evitar compilación.
+
+# --- Tareas Asíncronas ---
+celery==5.3.6             # El sistema para manejar tareas en segundo plano.
+redis==5.0.1              # El cliente de Python para conectar con el broker de Redis.
+django-celery-results==2.5.1 # Para almacenar los resultados de las tareas de Celery en la BD de Django.
+
+# --- Utilidades y Configuración ---
+python-dotenv==1.0.0      # Para cargar variables de entorno desde un archivo .env.
+gunicorn==21.2.0          # Servidor de aplicaciones WSGI para producción. Probado y robusto.
+
+# --- Conectores a Servicios Externos (AWS) ---
+boto3==1.33.2             # El SDK oficial de Amazon Web Services para Python (para S3, Secrets Manager, etc.).
+
+# --- Seguridad y Criptografía ---
+cryptography==41.0.5      # Librería de criptografía de bajo nivel, usada por Fernet para cifrar/descifrar.
+
+# --- CORS y Servidor de Estáticos ---
+django-cors-headers==4.3.1  # Para manejar la política de CORS y permitir peticiones desde el frontend.
+whitenoise==6.6.0         # Para servir archivos estáticos de forma eficiente en producción.
+
+# --- Documentación de la API ---
+drf-spectacular==0.27.0   # Genera un esquema OpenAPI 3 para una documentación de API excelente.
+# django-debug-toolbar==4.2.0  # (Opcional, solo para desarrollo) Una herramienta fantástica para depurar.
+
+# --- Monitorización ---
+django-prometheus==2.3.0    # Expone métricas de Django para ser recolectadas por Prometheus.
+
+# --- IA y Procesamiento de Archivos (Opcional, para fases avanzadas) ---
+# pypdf==3.17.1               # Para extraer texto de archivos PDF.
+# python-docx==1.1.0          # Para extraer texto de archivos .docx.
+# opensearch-py==2.4.1        # Cliente para interactuar con OpenSearch/Elasticsearch.
+# elasticsearch-dsl==7.4.0      # Un DSL de alto nivel para construir consultas de Elasticsearch.
+
+# Es buena práctica también incluir las dependencias de estas librerías (transitivas)
+# que `pip freeze` genera automáticamente para una reproducibilidad total.
+# Por ejemplo:
+# ...
+# Django==4.2.7
+# asgiref==3.7.2
+# ... etc ...
